@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Performance Report</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --fg: #1d1d1f; --muted: #6b6b70; --card: #ffffff;
+    --border: #e2e2de; --accent: #2f6fde; --bar: rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --fg: #ececef; --muted: #9a9aa2; --card: #ffffff;
+            --border: #2a2a2f; --accent: #6b9cff; --bar: rgba(255,255,255,.08); }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+
+  #deck { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  /* Photo background: dark tint keeps text readable; text is always light on it. */
+  body.has-bg { --fg: #f2f2f4; --muted: #c8c8ce; --bg: #141416; --border: rgba(255,255,255,.18);
+    --bar: rgba(255,255,255,.12); --logo-plate: transparent; --accent: #f0a33a;
+    background: linear-gradient(var(--bg-tint), var(--bg-tint)), var(--bg-image) center / cover no-repeat #141416; }
+  body.has-bg .slide h2, body.has-bg .title-slide h1 { text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  #slides { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .slide { flex: 1; min-height: 0; display: none; flex-direction: column;
+    padding: clamp(12px, 3vh, 32px) clamp(16px, 4vw, 56px) 8px; gap: clamp(8px, 1.6vh, 16px); }
+  .slide.active { display: flex; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+
+  /* Logo has white lettering: give it a dark plate on light backgrounds. */
+  :root { --logo-plate: #1d1d1f; }
+  @media (prefers-color-scheme: dark) { :root { --logo-plate: transparent; } }
+  .logo { display: block; background: var(--logo-plate); border-radius: 8px; padding: 6px 10px; }
+  .slide-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .slide-head .logo { height: clamp(32px, 6vh, 56px); width: auto; flex-shrink: 0; }
+  .title-slide .logo { height: clamp(90px, 22vh, 220px); width: auto; margin: 0 auto 2.5vh; padding: 14px 22px; border-radius: 14px; }
+  .slide h2 { margin: 0; font-size: clamp(20px, 3.4vh, 36px); font-weight: 650; letter-spacing: -.01em; }
+  .figure { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .figure img { max-width: 100%; max-height: 100%; object-fit: contain; background: var(--card);
+    border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 0 0 1px var(--border); }
+  .notes { max-width: 70em; margin: 0 auto; width: 100%; color: var(--muted);
+    font-size: clamp(14px, 2vh, 19px); max-height: 22vh; overflow: auto; }
+  .notes { position: relative; z-index: 2; } /* above the prev/next click areas, so links work */
+  .notes a, .text-content a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .notes a:hover, .text-content a:hover { text-decoration: underline; }
+  .notes p, .notes ul { margin: 0 0 .4em; }
+  .notes ul { padding-left: 1.2em; }
+  body.hide-notes .notes { display: none; }
+
+  .title-slide { justify-content: center; align-items: center; text-align: center; }
+  .title-slide h1 { margin: 0; font-size: clamp(32px, 7vh, 72px); letter-spacing: -.02em; }
+  .title-slide p { margin: .5em 0 0; color: var(--muted); font-size: clamp(16px, 2.6vh, 26px); }
+  .title-slide { position: relative; }
+  .title-slide .hint { position: absolute; left: 0; right: 0; bottom: 4vh; margin: 0; font-size: 14px; }
+
+  /* Text-only slides (a .md in graphs/ with no image) */
+  .text-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding-bottom: 6vh; }
+  .text-slide .text-body h2 { font-size: clamp(40px, 10vh, 110px); font-weight: 750; letter-spacing: -.02em; line-height: 1.1; }
+  body.has-bg .text-slide .text-body h2 { text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+  .text-content { margin-top: 3vh; max-width: 40em; font-size: clamp(18px, 3.2vh, 32px); color: var(--fg); }
+  body.has-bg .text-content { text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  .text-content p, .text-content ul { margin: 0 0 .5em; }
+  .text-content ul { text-align: left; display: inline-block; }
+  .empty { justify-content: center; align-items: center; text-align: center; color: var(--muted); }
+
+  #bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; color: var(--muted);
+    transition: opacity .3s; }
+  #bar button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 6px;
+    padding: 4px 9px; cursor: pointer; }
+  #bar button:hover { background: var(--bar); color: var(--fg); }
+  #bar .spacer { flex: 1; }
+  #progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--accent); transition: width .25s; }
+  body.fullscreen.idle #bar { opacity: 0; }
+  body.fullscreen.idle { cursor: none; }
+
+  /* Click zones for prev/next */
+  .zone { position: fixed; top: 0; bottom: 44px; width: 30%; z-index: 1; }
+  .zone.prev { left: 0; } .zone.next { right: 0; }
+
+  /* Overview grid */
+  #overview { position: fixed; inset: 0; z-index: 5; background: var(--bg); overflow: auto; padding: 24px;
+    display: none; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; align-content: start; }
+  body.show-overview #overview { display: grid; }
+  #overview a { color: inherit; text-decoration: none; border-radius: 8px; padding: 8px; border: 1px solid var(--border); }
+  #overview a:hover, #overview a.current { border-color: var(--accent); }
+  #overview img { width: 100%; aspect-ratio: 16/10; object-fit: contain; background: var(--card); border-radius: 4px; }
+  #overview span { display: block; font-size: 13px; margin-top: 6px; }
+
+  #help { position: fixed; inset: 0; z-index: 6; display: none; place-items: center; background: rgba(0,0,0,.45); }
+  body.show-help #help { display: grid; }
+  #help div { background: var(--bg); padding: 20px 28px; border-radius: 10px; min-width: 280px; }
+  #help kbd { display: inline-block; min-width: 1.6em; padding: 0 .4em; border: 1px solid var(--border);
+    border-radius: 4px; font: 12px/1.6 ui-monospace, monospace; text-align: center; }
+  #help table { border-spacing: 10px 6px; }
+
+  @media print {
+    html, body { overflow: visible; height: auto; }
+    #deck { position: static; } #bar, #progress, .zone { display: none; }
+    .slide { display: flex !important; height: 100vh; page-break-after: always; animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="deck"><div id="slides"></div>
+  <div id="bar">
+    <button id="prevBtn" title="Previous (←)">‹</button>
+    <span id="counter"></span>
+    <button id="nextBtn" title="Next (→)">›</button>
+    <span class="spacer"></span>
+    <button id="playBtn" title="Pause / play automatic slides (P)" hidden></button>
+    <button id="notesBtn" title="Toggle notes (N)">Notes</button>
+    <button id="gridBtn" title="Overview (O)">Overview</button>
+    <button id="fsBtn" title="Full screen (F)">Full screen</button>
+    <button id="helpBtn" title="Keyboard shortcuts (?)">?</button>
+  </div>
+</div>
+<div class="zone prev" id="zonePrev"></div><div class="zone next" id="zoneNext"></div>
+<div id="progress"></div>
+<div id="overview"></div>
+<div id="help"><div>
+  <strong>Keyboard shortcuts</strong>
+  <table>
+    <tr><td><kbd>→</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+    <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>First / last</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
+    <tr><td><kbd>N</kbd></td><td>Show / hide notes</td></tr>
+    <tr><td><kbd>O</kbd></td><td>Overview of all slides</td></tr>
+    <tr><td><kbd>P</kbd></td><td>Pause / play automatic slides</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Close overlay</td></tr>
+  </table>
+</div></div>
+
+<script>
+const DECK = {"config":{"title":"Sales Performance Report","subtitle":"","showTitleSlide":true,"logo":"assets/logo.webp?v=1796137687070","background":"assets/nutsBG.png?v=1796308655859","backgroundDarkness":0.5,"autoAdvanceSeconds":20},"slides":[{"file":"0_Goal_Achieved.md","type":"text","title":"Goal Achieved","notes":""},{"file":"1_Weekly_Bookings_2026-12-09.png","type":"image","title":"Weekly Bookings 2026-12-09","notes":"","src":"graphs/1_Weekly_Bookings_2026-12-09.png?v=1796827190811"},{"file":"2_Flex_Booked_2026-12-09.png","type":"image","title":"Flex Booked 2026-12-09","notes":"","src":"graphs/2_Flex_Booked_2026-12-09.png?v=1796827191295"},{"file":"3_Weekly_Shipments_2026-12-09.png","type":"image","title":"Weekly Shipments 2026-12-09","notes":"","src":"graphs/3_Weekly_Shipments_2026-12-09.png?v=1796827190654"},{"file":"4_Todays_Customers.png","type":"image","title":"Today's Customers","notes":"","src":"graphs/4_Todays_Customers.png?v=1796312238073"},{"file":"5_Tomorrows_Customers.png","type":"image","title":"Tomorrow's Customers","notes":"","src":"graphs/5_Tomorrows_Customers.png?v=1796332863786"},{"file":"6_Production_Schedule.png","type":"image","title":"Production Schedule","notes":"\u003cp>As of \u003cstrong>Fri, Dec 11, 2026, 12:00 PM\u003c/strong>\u003c/p>","src":"graphs/6_Production_Schedule.png?v=1797012076803"}]};
+(function () {
+  const { config, slides } = DECK;
+  const root = document.getElementById("slides");
+  const body = document.body;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  if (config.background) {
+    const dark = Math.min(1, Math.max(0, Number(config.backgroundDarkness ?? 0.50)));
+    body.classList.add("has-bg");
+    body.style.setProperty("--bg-image", `url("${config.background}")`);
+    body.style.setProperty("--bg-tint", `rgba(10,10,12,${dark})`);
+  }
+
+  const items = [];
+  const logo = (cls) => config.logo ? `<img class="logo ${cls || ""}" src="${config.logo}" alt="Aztech Locknut Company logo">` : "";
+  if (config.showTitleSlide !== false) {
+    items.push(`<section class="slide title-slide">${logo()}<h1>${esc(config.title)}</h1>` +
+      (config.subtitle ? `<p>${esc(config.subtitle)}</p>` : "") +
+      `<p class="hint">Press → or click to begin · F for full screen</p></section>`);
+  }
+  slides.forEach((s, i) => {
+    if (s.type === "text") {
+      items.push(`<section class="slide text-slide"><div class="slide-head"><span></span>${logo()}</div>` +
+        `<div class="text-body"><h2>${esc(s.title)}</h2>${s.notes ? `<div class="text-content">${s.notes}</div>` : ""}</div></section>`);
+      return;
+    }
+    items.push(`<section class="slide"><div class="slide-head"><h2>${esc(s.title)}</h2>${logo()}</div>` +
+      `<div class="figure"><img src="${s.src}" alt="${esc(s.title)}"></div>` +
+      (s.notes ? `<div class="notes">${s.notes}</div>` : "") + `</section>`);
+  });
+  if (!slides.length) items.push(`<section class="slide empty"><div><h2>No graphs yet</h2><p>Drop PNG files into the <code>graphs/</code> folder.</p></div></section>`);
+  root.innerHTML = items.join("");
+
+  const els = [...root.children];
+  const total = els.length;
+  let cur = 0;
+
+  function show(n, push = true) {
+    n = Math.max(0, Math.min(total - 1, n));
+    els[cur].classList.remove("active");
+    cur = n;
+    els[cur].classList.add("active");
+    document.getElementById("counter").textContent = `${cur + 1} / ${total}`;
+    document.getElementById("progress").style.width = total > 1 ? `${(cur / (total - 1)) * 100}%` : "100%";
+    if (push) history.replaceState(null, "", `#${cur + 1}`);
+    try { sessionStorage.setItem("deck-slide", String(cur)); } catch (e) {}
+    schedule();   // any slide change, automatic or by hand, restarts the countdown
+  }
+
+  // Automatic slides: "autoAdvanceSeconds" in deck.config.json (0 or missing = off).
+  // After the last slide it reloads the page and starts again at slide 1, so a screen
+  // left running picks up newly published graphs.
+  const autoMs = Math.max(0, Number(config.autoAdvanceSeconds) || 0) * 1000;
+  let autoTimer = null;
+  let paused = false;
+  try { paused = localStorage.getItem("deck-autoplay-paused") === "1"; } catch (e) {}
+  function schedule() {
+    clearTimeout(autoTimer);
+    if (!autoMs || paused || total < 2) return;
+    autoTimer = setTimeout(() => {
+      if (body.classList.contains("show-overview") || body.classList.contains("show-help")) return schedule();
+      if (cur < total - 1) show(cur + 1);
+      else { history.replaceState(null, "", "#1"); try { sessionStorage.setItem("deck-slide", "0"); } catch (e) {} location.reload(); }
+    }, autoMs);
+  }
+  function setPaused(p) {
+    paused = p;
+    try { localStorage.setItem("deck-autoplay-paused", p ? "1" : "0"); } catch (e) {}
+    const b = document.getElementById("playBtn");
+    b.textContent = p ? "▶ Play" : "❚❚ Pause";
+    schedule();
+  }
+  const next = () => show(cur + 1), prev = () => show(cur - 1);
+
+  function fromHash() {
+    const n = parseInt(location.hash.slice(1), 10);
+    return Number.isFinite(n) ? n - 1 : null;
+  }
+  let start = fromHash();
+  if (start === null) { try { start = parseInt(sessionStorage.getItem("deck-slide") || "0", 10) || 0; } catch (e) { start = 0; } }
+  els[0].classList.add("active");
+  show(start);
+  window.addEventListener("hashchange", () => { const n = fromHash(); if (n !== null && n !== cur) show(n, false); });
+
+  // Full screen
+  function toggleFs() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  document.addEventListener("fullscreenchange", () => {
+    body.classList.toggle("fullscreen", !!document.fullscreenElement);
+    document.getElementById("fsBtn").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  });
+  let idleTimer;
+  document.addEventListener("mousemove", () => {
+    body.classList.remove("idle"); clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => body.classList.add("idle"), 2000);
+  });
+
+  // Notes toggle (remembered per viewer)
+  function setNotes(hidden) {
+    body.classList.toggle("hide-notes", hidden);
+    try { localStorage.setItem("deck-hide-notes", hidden ? "1" : "0"); } catch (e) {}
+  }
+  try { setNotes(localStorage.getItem("deck-hide-notes") === "1"); } catch (e) {}
+
+  // Overview
+  const ov = document.getElementById("overview");
+  function openOverview() {
+    ov.innerHTML = els.map((el, i) => {
+      const img = el.querySelector(".figure img");
+      const label = (el.querySelector("h1,h2") || {}).textContent || `Slide ${i + 1}`;
+      return `<a href="#${i + 1}" data-i="${i}" class="${i === cur ? "current" : ""}">` +
+        (img ? `<img src="${img.getAttribute("src")}" alt="">` : `<div style="aspect-ratio:16/10;display:grid;place-items:center;font-weight:600">${esc(label)}</div>`) +
+        `<span>${i + 1}. ${esc(label)}</span></a>`;
+    }).join("");
+    body.classList.add("show-overview");
+    ov.querySelector(".current")?.scrollIntoView({ block: "center" });
+  }
+  ov.addEventListener("click", (e) => {
+    const a = e.target.closest("a"); if (!a) return;
+    e.preventDefault(); show(+a.dataset.i); body.classList.remove("show-overview");
+  });
+  const toggleOverview = () => body.classList.contains("show-overview") ? body.classList.remove("show-overview") : openOverview();
+
+  // Keyboard
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key;
+    if (body.classList.contains("show-help") && k !== "?") { body.classList.remove("show-help"); return; }
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(k)) { e.preventDefault(); if (e.shiftKey && k === " ") prev(); else next(); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(k)) { e.preventDefault(); prev(); }
+    else if (k === "Home") show(0);
+    else if (k === "End") show(total - 1);
+    else if (k === "f" || k === "F") toggleFs();
+    else if (k === "n" || k === "N") setNotes(!body.classList.contains("hide-notes"));
+    else if (k === "o" || k === "O") toggleOverview();
+    else if ((k === "p" || k === "P") && autoMs) setPaused(!paused);
+    else if (k === "?") body.classList.toggle("show-help");
+    else if (k === "Escape") body.classList.remove("show-overview", "show-help");
+  });
+
+  // Mouse / touch
+  document.getElementById("zonePrev").onclick = prev;
+  document.getElementById("zoneNext").onclick = next;
+  document.getElementById("prevBtn").onclick = prev;
+  document.getElementById("nextBtn").onclick = next;
+  document.getElementById("fsBtn").onclick = toggleFs;
+  if (autoMs && total > 1) {
+    const b = document.getElementById("playBtn");
+    b.hidden = false;
+    b.onclick = () => setPaused(!paused);
+    setPaused(paused);
+  }
+  document.getElementById("notesBtn").onclick = () => setNotes(!body.classList.contains("hide-notes"));
+  document.getElementById("gridBtn").onclick = toggleOverview;
+  document.getElementById("helpBtn").onclick = () => body.classList.toggle("show-help");
+  document.getElementById("help").onclick = () => body.classList.remove("show-help");
+  let tx = null, ty = null;
+  document.addEventListener("touchstart", (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) (dx < 0 ? next : prev)();
+    tx = null;
+  });
+})();
+</script>
+</body>
+</html>
